@@ -4,7 +4,7 @@
 
 ## Запуск на Windows
 
-Понадобятся Git, Node.js 24 и MongoDB. В первом окне PowerShell запусти отдельную локальную MongoDB. Если версия или папка установки отличаются, подставь путь к своему `mongod.exe`.
+Понадобятся Git, MongoDB и Node.js от 20.19.0. Запуск проверен на Node.js 24. В первом окне PowerShell запусти отдельную локальную MongoDB. Если версия или папка установки отличаются, подставь путь к своему `mongod.exe`.
 
 ```powershell
 $seaDbPath = Join-Path $env:LOCALAPPDATA 'AIP_Sea_Final\mongo-data'
@@ -23,32 +23,11 @@ $env:SESSION_SECRET = node -e "console.log(require('node:crypto').randomBytes(32
 $env:PORT = '3000'
 ```
 
-Загрузи три записи из `data.js` в пустую тестовую коллекцию и запусти сервер. Если коллекция уже заполнена, команда пропустит посев.
+Загрузи данные из `data.js` и проверь модель. При повторном посеве добавляются только недостающие записи по `nick`. Уже существующие данные сохраняются.
 
 ```powershell
-@'
-const { MongoClient } = require('mongodb');
-const { data } = require('./data');
-
-async function seed() {
-  const client = new MongoClient(process.env.MONGODB_URI);
-  try {
-    await client.connect();
-    const db = client.db();
-    if (db.databaseName !== 'AIP_Sea_test') throw new Error('Ожидалась база AIP_Sea_test');
-    const seas = db.collection('seas');
-    if (await seas.countDocuments() === 0) await seas.insertMany(data);
-    console.log('Морей в базе:', await seas.countDocuments());
-  } finally {
-    await client.close();
-  }
-}
-
-seed().catch(error => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
-'@ | node
+node createDB.js
+if ($LASTEXITCODE -eq 0) { node testMongoose.js }
 if ($LASTEXITCODE -eq 0) { npm start }
 ```
 
