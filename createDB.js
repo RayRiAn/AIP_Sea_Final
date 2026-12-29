@@ -1,33 +1,30 @@
 const { MongoClient } = require('mongodb');
-var data = require("./data.js").data;
+const { data } = require('./data');
 
-// Connection URL
-const url = 'mongodb://localhost:27017';
-const client = new MongoClient(url);
+async function seed() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) throw new Error('Укажите MONGODB_URI перед запуском');
 
-// Database Name
-const dbName = 'sea2026';
-
-async function main() {
-  await client.connect();
-  console.log('Успешное подключение к серверу');
-
-  const db = client.db(dbName);
-  
-  // ВАЖНО: называем коллекцию 'seas' (моря)
-  const collection = db.collection('seas');
-
-  // Очищаем коллекцию перед записью (на случай, если там что-то было)
-  await collection.deleteMany({});
-
-  // Записываем данные из data.js
-  const insertResult = await collection.insertMany(data);
-  console.log('Добавленные документы =>', insertResult);
-
-  return 'done.';
+  const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
+  try {
+    await client.connect();
+    const seas = client.db().collection('seas');
+    const operations = data.map(sea => ({
+      updateOne: {
+        filter: { nick: sea.nick },
+        update: { $setOnInsert: sea },
+        upsert: true
+      }
+    }));
+    const result = await seas.bulkWrite(operations);
+    console.log('Добавлено морей:', result.upsertedCount);
+    console.log('Уже было в базе:', result.matchedCount);
+  } finally {
+    await client.close();
+  }
 }
 
-main()
-  .then(console.log)
-  .catch(console.error)
-  .finally(() => client.close());
+seed().catch(error => {
+  console.error('Посев не выполнен:', process.env.MONGODB_URI ? error.name : error.message);
+  process.exitCode = 1;
+});
